@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Sensor Ultrasónico</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .status-bar {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff4757;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.connected {
+            background: #2ed573;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .card h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+
+        .distance-display {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .distance-value {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #e74c3c;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .distance-unit {
+            font-size: 1.5rem;
+            color: #7f8c8d;
+            margin-left: 10px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .info-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #3498db;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            color: #7f8c8d;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-top: 20px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .alert {
+            background: #ff6b6b;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .status-bar {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .distance-value {
+                font-size: 3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Sistema de Sensor Ultrasónico</h1>
+            <p>Monitoreo en tiempo real con simulación IPv6</p>
+        </div>
+
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-indicator" id="connectionStatus"></div>
+                <span id="connectionText">Desconectado</span>
+            </div>
+            <div class="status-item">
+                <span>Cliente ID: </span>
+                <span id="clientId">-</span>
+            </div>
+            <div class="status-item">
+                <span>Última actualización: </span>
+                <span id="lastUpdate">-</span>
+            </div>
+        </div>
+
+        <div class="alert" id="alertMessage">
+            ⚠️ No se puede conectar al servidor. Verificando conexión...
+        </div>
+
+        <div class="main-content">
+            <div class="card">
+                <h2>📏 Medición Actual</h2>
+                <div class="distance-display">
+                    <span class="distance-value" id="currentDistance">0</span>
+                    <span class="distance-unit">cm</span>
+                </div>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">Dirección IPv6:</div>
+                        <div class="info-value" id="ipv6Address">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Timestamp:</div>
+                        <div class="info-value" id="timestamp">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📊 Estadísticas</h2>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">Distancia Mínima:</div>
+                        <div class="info-value" id="minDistance">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Distancia Máxima:</div>
+                        <div class="info-value" id="maxDistance">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Promedio:</div>
+                        <div class="info-value" id="avgDistance">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Muestras:</div>
+                        <div class="info-value" id="sampleCount">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card full-width">
+                <h2>📈 Gráfico en Tiempo Real</h2>
+                <div class="chart-container">
+                    <canvas id="distanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let ws = null;
+        let chart = null;
+        let isConnected = false;
+        let clientId = Math.random().toString(36).substr(2, 9);
+        let distances = [];
+        let timestamps = [];
+        let maxDataPoints = 50;
+
+        // Elementos del DOM
+        const connectionStatus = document.getElementById('connectionStatus');
+        const connectionText = document.getElementById('connectionText');
+        const clientIdElement = document.getElementById('clientId');
+        const lastUpdateElement = document.getElementById('lastUpdate');
+        const currentDistanceElement = document.getElementById('currentDistance');
+        const ipv6AddressElement = document.getElementById('ipv6Address');
+        const timestampElement = document.getElementById('timestamp');
+        const minDistanceElement = document.getElementById('minDistance');
+        const maxDistanceElement = document.getElementById('maxDistance');
+        const avgDistanceElement = document.getElementById('avgDistance');
+        const sampleCountElement = document.getElementById('sampleCount');
+        const alertMessage = document.getElementById('alertMessage');
+
+        // Inicializar gráfico
+        function initChart() {
+            const ctx = document.getElementById('distanceChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Distancia (cm)',
+                        data: [],
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0,0,0,0.1)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(0,0,0,0.1)'
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 300
+                    }
+                }
+            });
+        }
+
+        // Conectar WebSocket
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            // Usar localhost:8000 directamente para desarrollo local
+            const wsUrl = `ws://localhost:8000/ws`;
+            
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function() {
+                console.log('Conectado al servidor WebSocket');
+                isConnected = true;
+                updateConnectionStatus(true);
+                alertMessage.style.display = 'none';
+            };
+
+            ws.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    updateDisplay(data);
+                } catch (error) {
+                    console.error('Error al parsear datos:', error);
+                }
+            };
+
+            ws.onclose = function() {
+                console.log('Desconectado del servidor WebSocket');
+                isConnected = false;
+                updateConnectionStatus(false);
+                alertMessage.style.display = 'block';
+                
+                // Intentar reconectar después de 3 segundos
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            ws.onerror = function(error) {
+                console.error('Error de WebSocket:', error);
+                isConnected = false;
+                updateConnectionStatus(false);
+            };
+        }
+
+        // Actualizar estado de conexión
+        function updateConnectionStatus(connected) {
+            if (connected) {
+                connectionStatus.classList.add('connected');
+                connectionText.textContent = 'Conectado';
+            } else {
+                connectionStatus.classList.remove('connected');
+                connectionText.textContent = 'Desconectado';
+            }
+        }
+
+        // Actualizar display con nuevos datos
+        function updateDisplay(data) {
+            // Actualizar valores principales
+            currentDistanceElement.textContent = data.distance.toFixed(1);
+            ipv6AddressElement.textContent = data.ipv6_address;
+            timestampElement.textContent = new Date(data.timestamp).toLocaleString('es-ES');
+            lastUpdateElement.textContent = new Date().toLocaleTimeString('es-ES');
+            clientIdElement.textContent = clientId;
+
+            // Agregar a arrays para estadísticas
+            distances.push(data.distance);
+            timestamps.push(new Date(data.timestamp).toLocaleTimeString('es-ES'));
+
+            // Mantener solo los últimos maxDataPoints
+            if (distances.length > maxDataPoints) {
+                distances.shift();
+                timestamps.shift();
+            }
+
+            // Actualizar estadísticas
+            updateStatistics();
+
+            // Actualizar gráfico
+            updateChart();
+        }
+
+        // Actualizar estadísticas
+        function updateStatistics() {
+            if (distances.length === 0) return;
+
+            const min = Math.min(...distances);
+            const max = Math.max(...distances);
+            const avg = distances.reduce((a, b) => a + b, 0) / distances.length;
+
+            minDistanceElement.textContent = min.toFixed(1) + ' cm';
+            maxDistanceElement.textContent = max.toFixed(1) + ' cm';
+            avgDistanceElement.textContent = avg.toFixed(1) + ' cm';
+            sampleCountElement.textContent = distances.length;
+        }
+
+        // Actualizar gráfico
+        function updateChart() {
+            if (!chart) return;
+
+            chart.data.labels = timestamps;
+            chart.data.datasets[0].data = distances;
+            chart.update('none'); // Actualizar sin animación para mejor rendimiento
+        }
+
+        // Inicializar aplicación
+        function init() {
+            initChart();
+            connectWebSocket();
+            
+            // Actualizar client ID
+            clientIdElement.textContent = clientId;
+        }
+
+        // Iniciar cuando el DOM esté listo
+        document.addEventListener('DOMContentLoaded', init);
+
+        // Manejar reconexión automática
+        window.addEventListener('online', function() {
+            if (!isConnected) {
+                connectWebSocket();
+            }
+        });
+    </script>
+</body>
+</html> 
